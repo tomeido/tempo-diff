@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tempo Diff · Demo and pitch</title>
+<meta name="description" content="A 51-second Bittensor demo. Check one repository’s reward allocation and track hotkeys across UID changes.">
+<meta property="og:image" content="https://tomeido.github.io/tempo-diff/tempo-cover.png">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
+<style>.shell{max-width:960px}video{display:block;width:100%;background:#183b34;aspect-ratio:16/9;border-radius:14px}.actions{flex-wrap:wrap;margin:20px 0 26px}.actions a{padding:10px 14px;border-radius:8px;font-weight:600;text-decoration:none}.actions a:hover{text-decoration:underline}p{max-width:74ch;margin:12px 0 20px}</style>
+</head><body>
+<header><div class="mast shell"><a class="brand" href="./"><img alt="" width="32" height="32" src="mark.svg">Tempo Diff</a><span class="muted">Bittensor · Developer Tools &amp; Infrastructure</span></div></header>
+<main class="shell">
+<div class="heading"><div><div class="caps">Demo and pitch · 51 seconds · Silent with captions</div><h1>Where did the rewards go?</h1></div></div>
+<video controls playsinline preload="metadata" poster="tempo-cover.png" aria-label="Tempo Diff terminal demonstration and pilot plan" src="tempo-demo.mp4">Play the <a href="tempo-demo.mp4">video</a>.</video>
+<div class="actions"><a class="primary" href="./?tour=1">Try the walkthrough →</a><a class="outline" href="https://github.com/tomeido/tempo-diff">Source code ↗</a><a class="outline" href="https://github.com/tomeido/tempo-diff/blob/main/PITCH.md">Written pitch ↗</a><a href="tempo-demo.mp4" download>Download MP4 ↓</a></div>
+<h2>What the demo shows</h2>
+<p>Gittensor removed three repositories from its registry. With full maintainer cuts, the configured contributor share dropped from 19.25% to zero. The CLI flags a missing or unfunded repository with exit code 2 when the check is enabled.</p>
+<p>In the synthetic metagraph example, the largest UID’s share rises from 47% to 84% while total emissions stay flat. Tracking hotkeys reveals which participants moved between slots. The snapshots alone cannot establish payments.</p>
+<h2>Who it helps</h2><p>Contributors can check a repository before starting work. Subnet operators can catch changes during release reviews. The pilot plan is to test the free tools with three teams, measure review time and false alarms, and evaluate demand for hosted alerts.</p>
+</main><footer class="shell">Tempo Diff · MIT · Created by tomeido with OpenAI Codex assistance</footer>
+</body></html>

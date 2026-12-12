@@ -2,7 +2,7 @@
 
 **Compare two Bittensor snapshots before you commit work or ship a change.** Check how much of Gittensor's miner pool is allocated to open source contributors, or follow a hotkey across two blocks even when its UID changes.
 
-[Open the app](https://tomeido.github.io/tempo-diff/) · [Take the walkthrough](https://tomeido.github.io/tempo-diff/?tour=1) · [Methods](METHODS.md) · [Pitch](PITCH.md) · [GitHub](https://github.com/tomeido/tempo-diff)
+[Open the app](https://tomeido.github.io/tempo-diff/) · [Watch the 51-second demo](https://tomeido.github.io/tempo-diff/demo.html) · [Take the walkthrough](https://tomeido.github.io/tempo-diff/?tour=1) · [Methods](METHODS.md) · [Pitch](PITCH.md) · [GitHub](https://github.com/tomeido/tempo-diff)
 
 ## Try the two examples
 
