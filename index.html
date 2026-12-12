@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Compare Bittensor reward policies and metagraphs. Trace the SN74 allocation change, check current source, or inspect local btcli snapshots.">
+<title>Tempo Diff · Bittensor snapshot comparison</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="mark.svg">
+<script src="registry.js" defer></script>
+<script src="graph.js" defer></script>
+<script src="capture.js" defer></script>
+<script src="examples.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header><div class="shell mast">
+  <a class="brand" href="./index.html"><img alt="" src="mark.svg" width="32" height="32">Tempo Diff</a>
+  <nav aria-label="Comparison">
+    <button id="policy" aria-pressed="true">SN74 policy</button>
+    <button id="graph" aria-pressed="false">Metagraph</button>
+  </nav>
+  <div class="actions">
+    <a class="muted" href="https://github.com/tomeido/tempo-diff" target="_blank" rel="noopener">GitHub ↗</a>
+    <button id="guide" class="outline"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M3 1l11 7-11 7z"/></svg>Walkthrough</button>
+  </div>
+</div></header>
+<main class="shell">
+  <noscript>JavaScript is required for the browser report. The Node CLI also works offline.</noscript>
+  <aside id="tour" hidden>
+    <div><span id="step" class="caps"></span><h2 id="tipTitle"></h2><p id="tip"></p></div>
+    <div class="actions"><button id="exit">Exit</button><button id="back" class="outline">Back</button><button id="next" class="primary">Next →</button></div>
+  </aside>
+  <div class="heading">
+    <div><div class="caps" id="kicker"></div><h1 id="title"></h1></div>
+    <div class="actions tools">
+      <button class="outline" id="example">Reset demo</button>
+      <button class="outline" id="load">Import pair</button>
+      <button class="primary" id="live" title="Read two public configuration files pinned to the latest main commit on GitHub">Check GitHub ↗</button>
+    </div>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <section id="overview" aria-label="Snapshot comparison"></section>
+  <div class="rule" id="sources"></div>
+  <section class="ledger" id="ledger">
+    <div class="ledger-head"><h2 id="tableTitle"></h2>
+      <div class="actions filters"><input id="search" type="search" placeholder="Filter by name" aria-label="Search rows">
+      <select id="filter" aria-label="Filter by status"></select></div>
+    </div>
+    <div class="tablebox"><table><thead id="headers"></thead><tbody id="rows"></tbody></table></div>
+    <div class="rowfoot"><span id="matches"></span><button class="outline" id="more" hidden>Show more</button>
+      <button id="export">Download report ↓</button></div>
+  </section>
+  <details class="how"><summary>Reproduce in a terminal</summary>
+    <p id="howText"></p><pre id="commands"></pre>
+    <a href="https://github.com/tomeido/tempo-diff/blob/main/METHODS.md" target="_blank" rel="noopener">Read the methods and limitations ↗</a>
+  </details>
+</main>
+<footer class="shell"><span>Tempo Diff &nbsp;/&nbsp; Independent Bittensor developer tool</span><span>Local analysis · No wallet or sign-in</span></footer>
+<dialog id="dialog" aria-labelledby="importTitle">
+  <form id="importForm">
+    <div class="ledger-head"><h2 id="importTitle">Import pair</h2><button type="button" id="cancel" aria-label="Close">✕</button></div>
+    <p id="instructions"></p>
+    <label>Before<input id="first" type="file" accept=".json,application/json" required></label>
+    <label>After<input id="second" type="file" accept=".json,application/json" required></label>
+    <p>Use public snapshot data only. Files stay in this tab. Limit 16 MiB per file.</p>
+    <div id="invalid" role="alert" hidden></div>
+    <div class="actions"><button type="button" id="sample">Before ↓</button><button type="button" id="sample2">After ↓</button><button class="primary" id="compare">Compare →</button></div>
+  </form>
+</dialog>
+</body>
+</html>

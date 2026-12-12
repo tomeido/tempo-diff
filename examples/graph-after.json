@@ -1,0 +1,26 @@
+{
+  "network": "example",
+  "netuid": 17,
+  "block": 9500480,
+  "network_registered_at": 7200050,
+  "hotkeys": [
+    "maple",
+    "ash",
+    "cedar",
+    "willow",
+    "elm",
+    "aspen",
+    "pine",
+    "walnut"
+  ],
+  "emission": [
+    0,
+    90000000,
+    50000000,
+    20000000,
+    0,
+    840000000,
+    0,
+    0
+  ]
+}

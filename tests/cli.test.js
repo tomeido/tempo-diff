@@ -1,0 +1,145 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const vm = require('node:vm');
+const { spawnSync } = require('node:child_process');
+const { main, capture } = require('../cli.js');
+
+const sha = '884ce1785f802f384b1f13a9df87ba29d9cbe821';
+const source = 'https://raw.githubusercontent.com/entrius/gittensor/' + sha + '/gittensor';
+const constants = 'OSS_EMISSION_SHARE = 0.7  # remainder goes to compute\r\n';
+const repositories = { 'a/b': { emission_share: 0.5, maintainer_cut: 0.4 } };
+
+function mock(...responses) {
+  const urls = [];
+  async function request(url, options) {
+    urls.push(url);
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.referrerPolicy, 'no-referrer');
+    assert.equal(options.mode, 'cors');
+    assert.equal(options.body, undefined);
+    assert.ok(options.signal instanceof AbortSignal);
+    if (options.headers) assert.deepEqual(Object.keys(options.headers), ['User-Agent']);
+    if (!responses.length) throw new Error('Unexpected request');
+    const value = responses.shift();
+    if (typeof value === 'number') return new Response(null, { status: value });
+    return new Response(typeof value === 'string' ? value : JSON.stringify(value));
+  }
+  return { urls, request };
+}
+
+test('capture resolves the default branch once and pins both files', async () => {
+  const { request, urls } = mock({ sha }, constants, repositories);
+  const output = [];
+  assert.equal(await main(['capture'], value => output.push(value), request), 0);
+  assert.deepEqual(JSON.parse(output.join('')), { ossShare: 0.7, repositories, revision: sha });
+  assert.deepEqual(urls, [
+    'https://api.github.com/repos/entrius/gittensor/commits/main',
+    source + '/constants.py', source + '/validator/weights/master_repositories.json',
+  ]);
+});
+
+test('browser exports capture and fetches only on request with no custom headers', async () => {
+  const { request, urls } = mock({ sha }, constants, repositories);
+  const context = vm.createContext({
+    AbortSignal,
+    fetch(url, options) {
+      assert.equal(options.headers, undefined);
+      return request(url, options);
+    },
+  });
+  for (const name of ['registry.js', 'capture.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', name), 'utf8'), context);
+  }
+  assert.deepEqual(urls, []);
+  const result = await context.TempoCapture.capture('main');
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { ossShare: 0.7, repositories, revision: sha });
+  assert.deepEqual(urls, [
+    'https://api.github.com/repos/entrius/gittensor/commits/main',
+    source + '/constants.py', source + '/validator/weights/master_repositories.json',
+  ]);
+});
+
+test('capture accepts a pinned SHA or test branch and preserves an empty registry', async () => {
+  const pinned = mock('OSS_EMISSION_SHARE = 1.0', {});
+  assert.deepEqual(await capture(sha, pinned.request), { ossShare: 1, repositories: {}, revision: sha });
+  assert.equal(pinned.urls.length, 2);
+  const branch = mock({ sha }, constants, {});
+  await capture('test', branch.request);
+  assert.match(branch.urls[0], /\/commits\/test$/);
+});
+
+test('capture fails on invalid refs, failed responses and unsupported source changes', async () => {
+  const { urls, request } = mock();
+  await assert.rejects(capture('main/other', request), /SHA/);
+  assert.deepEqual(urls, []);
+  await assert.rejects(capture('main', mock({ sha: '../bad' }).request), /SHA/);
+  await assert.rejects(capture('main', mock(403).request), /HTTP 403/);
+  await assert.rejects(capture(sha, mock(constants, 404).request), /HTTP 404/);
+  await assert.rejects(capture(sha, mock(constants, 'bad').request), /valid JSON/);
+  await assert.rejects(capture(sha, mock(constants, { 'a/b': {} }).request), /emission_share/);
+  await assert.rejects(capture(sha, mock('OSS_EMISSION_SHARE = 2', {}).request), /ossShare/);
+  for (const code of ['# ' + constants, constants + constants, 'OSS_EMISSION_SHARE = 1 / 2']) {
+    await assert.rejects(capture(sha, mock(code).request), /literal/);
+  }
+});
+
+function files(t, before, after) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tempo-diff-'));
+  const filenames = [path.join(dir, 'before.json'), path.join(dir, 'after.json')];
+  t.after(() => {
+    for (const file of filenames) fs.rmSync(file, { force: true });
+    fs.rmdirSync(dir);
+  });
+  fs.writeFileSync(filenames[0], JSON.stringify(before));
+  fs.writeFileSync(filenames[1], '\uFEFF' + JSON.stringify(after), 'utf16le');
+  return filenames;
+}
+
+function cli(...args) {
+  const result = spawnSync(process.execPath, [path.resolve(__dirname, '../cli.js'), ...args], { encoding: 'utf8' });
+  assert.ifError(result.error);
+  return result;
+}
+
+test('registry check returns 2 after closure, 0 on recovery and 0 by default', t => {
+  const [a, b] = files(t, { ossShare: 0.7, repositories }, { ossShare: 1, repositories: {} });
+  const check = cli('registry', a, b, '--check', '--json');
+  assert.equal(check.status, 2, check.stderr);
+  const result = JSON.parse(check.stdout);
+  assert.equal(result.before.contributor, 0.21);
+  assert.equal(result.after.contributor, 0);
+  assert.equal(result.rows[0].status, 'removed');
+  const report = cli('registry', a, b);
+  assert.equal(report.status, 0);
+  assert.match(report.stdout, /21% -> 0%/);
+  assert.equal(cli('registry', b, a, '--check').status, 0);
+  assert.equal(cli('registry', b, b, '--check').status, 2);
+});
+
+test('graph check uses recorded positive UIDs, preserving large amounts as strings', t => {
+  const data = { netuid: 74, block: 2, hotkeys: ['a'], emission: ['9007199254740993'] };
+  const [a, b] = files(t, data, { ...data, block: 3, emission: [0] });
+  const check = cli('graph', '--check', a, b);
+  assert.equal(check.status, 2, check.stderr);
+  assert.match(check.stdout, /9007199254740993 -> 0/);
+  fs.writeFileSync(b, JSON.stringify({ ...data, block: 3 }));
+  const result = cli('graph', a, b, '--json', '--check');
+  assert.equal(result.status, 0);
+  assert.equal(JSON.parse(result.stdout).after.positive, 1);
+});
+
+test('malformed inputs and unknown flags return 1 without a partial report', t => {
+  const [a, b] = files(t, {}, {});
+  fs.writeFileSync(b, 'invalid');
+  for (const result of [cli('graph', a, b), cli('registry', a, b, '--typo'), cli('graph', a, a)]) {
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /tempo-diff:/);
+  }
+});
