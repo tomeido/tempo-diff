@@ -8,13 +8,14 @@ const { capture } = require('./capture.js');
 
 const usage = `Tempo Diff | Bittensor reward snapshots
 
-  node cli.js registry BEFORE.json AFTER.json [--json] [--check]
+  node cli.js registry BEFORE.json AFTER.json [--repo=OWNER/NAME] [--json] [--check]
   node cli.js graph    BEFORE.json AFTER.json [--json] [--check]
   node cli.js capture  [main|test|COMMIT_SHA] > snapshot.json
 
 Only capture uses the network. It reads public SN74 source files from GitHub.
 --check exits 2 for zero configured contributor share or no positive UID
-emissions in AFTER. Invalid inputs and failed captures exit 1.`;
+emissions in AFTER. --repo scopes the registry check to a single repository.
+Invalid inputs and failed captures exit 1.`;
 
 function parse(text, name) {
   try {
@@ -45,6 +46,10 @@ function summary(mode, result) {
       `Maintainers   ${percent(a.maintainer)} -> ${percent(b.maintainer)}`,
       `Unallocated   ${percent(a.unallocated)} -> ${percent(b.unallocated)}`,
       `Compute       ${percent(a.compute)} -> ${percent(b.compute)}`,
+      ...(result.target ? [
+        `Watched       ${result.target.name} (${result.target.status})`,
+        `Target share  ${percent(result.target.before?.contributor ?? 0)} -> ${percent(result.target.after?.contributor ?? 0)}`,
+      ] : []),
       ...result.rows.filter(row => row.status !== 'unchanged').map(row => `${row.status}  ${row.name}`),
       b.contributor === 0 ? 'No configured OSS contributor allocation.' : 'Actual rewards depend on eligibility and scoring.',
     ].join('\n');
@@ -70,14 +75,23 @@ async function main([mode, ...args], write = console.log, request = fetch) {
   }
   const files = args.filter(arg => !arg.startsWith('--'));
   const flags = args.filter(arg => arg.startsWith('--'));
+  const targets = flags.filter(flag => flag.startsWith('--repo='));
+  const target = targets[0]?.slice('--repo='.length).toLowerCase();
   if (!['graph', 'registry'].includes(mode) || files.length !== 2 ||
-      flags.some(flag => flag !== '--check' && flag !== '--json')) {
+      targets.length > 1 || (targets.length && (mode !== 'registry' ||
+        !/^[a-z0-9][a-z0-9-]*\/[a-z0-9._-]+$/.test(target) || /\/(?:\.|\.\.)$/.test(target))) ||
+      flags.some(flag => flag !== '--check' && flag !== '--json' && flag !== targets[0])) {
     throw new Error(usage);
   }
   const engine = mode === 'graph' ? graph : registry;
   const result = engine.compare(read(files[0]), read(files[1]));
+  if (target) {
+    result.target = result.rows.find(row => row.name === target) ??
+      { name: target, status: 'absent', before: null, after: null };
+  }
   write(flags.includes('--json') ? JSON.stringify(result, null, 2) : summary(mode, result));
-  const empty = mode === 'graph' ? result.after.positive === 0 : result.after.contributor === 0;
+  const empty = target ? !result.target.after?.contributor :
+    mode === 'graph' ? result.after.positive === 0 : result.after.contributor === 0;
   return flags.includes('--check') && empty ? 2 : 0;
 }
 

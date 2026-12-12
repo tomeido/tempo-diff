@@ -122,6 +122,27 @@ test('registry check returns 2 after closure, 0 on recovery and 0 by default', t
   assert.equal(cli('registry', b, b, '--check').status, 2);
 });
 
+test('target can disappear while the rest of the registry remains funded', t => {
+  const [a, b] = files(t, { ossShare: 1, repositories }, {
+    ossShare: 1, repositories: { 'alt/repo': { emission_share: 1 } }
+  });
+  assert.equal(cli('registry', a, b, '--check').status, 0);
+  const result = cli('registry', a, b, '--repo=A/B', '--json', '--check');
+  assert.equal(result.status, 2);
+  assert.equal(JSON.parse(result.stdout).target.status, 'removed');
+  assert.equal(cli('registry', a, b, '--repo=alt/repo', '--check').status, 0);
+  const missing = cli('registry', a, b, '--repo=other/project', '--check');
+  assert.equal(missing.status, 2);
+  assert.match(missing.stdout, /absent/);
+});
+
+test('reject malformed, repeated and out-of-scope target options', async () => {
+  for (const args of [['registry','--repo='], ['registry','--repo=../repo'],
+    ['registry','--repo=x/y','--repo=x/y'], ['graph','--repo=a/b']]) {
+    await assert.rejects(main([...args, 'a', 'b']), /Tempo Diff/);
+  }
+});
+
 test('graph check uses recorded positive UIDs, preserving large amounts as strings', t => {
   const data = { netuid: 74, block: 2, hotkeys: ['a'], emission: ['9007199254740993'] };
   const [a, b] = files(t, data, { ...data, block: 3, emission: [0] });

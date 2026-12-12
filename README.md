@@ -50,13 +50,19 @@ The comparator matches the `hotkeys` and `emission` arrays by UID within each fi
 
 ### Use in CI
 
+To watch one repository even when the rest of the pool stays funded, pass `--repo=owner/name`. The name matches case-insensitively. With `--check`, a missing or zero-share target returns exit 2. The optional JSON output includes a `target` record alongside the full comparison.
+
+```sh
+node cli.js registry examples/registry-before.json examples/registry-after.json --repo=gittensor-ai-lab/sparkinfer --check
+```
+
 Add `--json` to either comparison for a machine-readable report. Emission amounts are decimal strings in base units to preserve integer precision. Add `--check` for a nonzero exit when the **after** snapshot meets either condition below, even if the **before** snapshot already did.
 
 | Exit | Meaning |
 | --- | --- |
 | 0 | The command succeeded and any requested check passed. |
 | 1 | An argument, file, snapshot or upstream request failed. |
-| 2 | With `--check`, the registry has zero configured contributor share or the metagraph has zero UIDs with positive emission. |
+| 2 | With `--check`, the watched repository or entire registry has zero configured contributor share, or the metagraph has zero UIDs with positive emission. |
 
 To verify the code and the bundled examples, run the following from the repository root.
 
