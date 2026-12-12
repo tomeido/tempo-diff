@@ -53,10 +53,12 @@ The [runtime](https://github.com/RaoFoundation/subtensor/blob/91ecc5cc1ee943ff2c
 
 Both modes accept `--json` for row data and `--check` for CI.
 
+Use `--repo=owner/name` in registry mode or `--hotkey=KEY` in graph mode to limit the check to a single target. The JSON report keeps all rows and includes the matching row as `target`. A target missing from both snapshots has status `absent`. Hotkeys match exactly, including case. A departed hotkey has `after: null` even when a replacement occupies its former UID. An explicit zero is `after: "0"`. Both trigger the check.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | Completed without a triggered check |
 | 1 | Invalid input or capture failure |
-| 2 | With `--check`, the second snapshot has zero contributor allocation or zero positive UIDs |
+| 2 | With `--check`, the second snapshot has zero contributor allocation or zero positive UIDs in the selected scope, including a missing target |
 
 Registry shares must be numeric fractions whose repository sum stays within 1 plus a `1e-9` tolerance. Graphs require matching `netuid`, increasing `block`, unique hotkeys and equal nonempty vector lengths within each file. Include `network` and `network_registered_at` consistently in both files when available. The tool cannot detect a mismatch for a field omitted on both sides. For emission integers above JavaScript's safe range, preserve the original unsigned 64-bit value as a quoted decimal before parsing.

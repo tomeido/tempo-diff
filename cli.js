@@ -9,12 +9,13 @@ const { capture } = require('./capture.js');
 const usage = `Tempo Diff | Bittensor reward snapshots
 
   node cli.js registry BEFORE.json AFTER.json [--repo=OWNER/NAME] [--json] [--check]
-  node cli.js graph    BEFORE.json AFTER.json [--json] [--check]
+  node cli.js graph    BEFORE.json AFTER.json [--hotkey=KEY] [--json] [--check]
   node cli.js capture  [main|test|COMMIT_SHA] > snapshot.json
 
 Only capture uses the network. It reads public SN74 source files from GitHub.
 --check exits 2 for zero configured contributor share or no positive UID
-emissions in AFTER. --repo scopes the registry check to a single repository.
+emissions in AFTER. Use --repo to watch one repository or --hotkey to watch
+one exact, case-sensitive hotkey. Missing targets also trigger --check.
 Invalid inputs and failed captures exit 1.`;
 
 function parse(text, name) {
@@ -60,8 +61,30 @@ function summary(mode, result) {
     `Emission sum   ${a.total} -> ${b.total} (base units)`,
     `Largest share  ${percent(a.topShare)} -> ${percent(b.topShare)}`,
     `Hotkeys        +${result.joined} -${result.departed}, ${result.moved} moved, ${result.reused} UIDs reused`,
+    ...(result.target ? [
+      `Watched        ${result.target.hotkey} (${result.target.status})`,
+      `UID            ${result.target.prevUid ?? '-'} -> ${result.target.uid ?? '-'}`,
+      `Emission       ${result.target.before ?? '-'} -> ${result.target.after ?? '-'} (base units)`,
+    ] : []),
     'Emission includes validator and miner activity. It does not prove receipt of payment.',
   ].join('\n');
+}
+
+function watchTarget(mode, flags) {
+  const targets = flags.filter(flag => flag !== '--check' && flag !== '--json');
+  if (!targets.length) return;
+  const prefix = mode === 'graph' ? '--hotkey=' : '--repo=';
+  if (targets.length !== 1 || !targets[0].startsWith(prefix)) throw new Error(usage);
+  const value = targets[0].slice(prefix.length);
+  if (mode === 'graph') {
+    if (!value || value !== value.trim() || /[\x00-\x1f\x7f]/.test(value)) throw new Error(usage);
+    return value;
+  }
+  const name = value.toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]*\/[a-z0-9._-]+$/.test(name) || /\/(?:\.|\.\.)$/.test(name)) {
+    throw new Error(usage);
+  }
+  return name;
 }
 
 async function main([mode, ...args], write = console.log, request = fetch) {
@@ -75,23 +98,21 @@ async function main([mode, ...args], write = console.log, request = fetch) {
   }
   const files = args.filter(arg => !arg.startsWith('--'));
   const flags = args.filter(arg => arg.startsWith('--'));
-  const targets = flags.filter(flag => flag.startsWith('--repo='));
-  const target = targets[0]?.slice('--repo='.length).toLowerCase();
-  if (!['graph', 'registry'].includes(mode) || files.length !== 2 ||
-      targets.length > 1 || (targets.length && (mode !== 'registry' ||
-        !/^[a-z0-9][a-z0-9-]*\/[a-z0-9._-]+$/.test(target) || /\/(?:\.|\.\.)$/.test(target))) ||
-      flags.some(flag => flag !== '--check' && flag !== '--json' && flag !== targets[0])) {
-    throw new Error(usage);
-  }
+  if (!['graph', 'registry'].includes(mode) || files.length !== 2) throw new Error(usage);
+  const target = watchTarget(mode, flags);
   const engine = mode === 'graph' ? graph : registry;
   const result = engine.compare(read(files[0]), read(files[1]));
-  if (target) {
+  let empty = mode === 'graph' ? result.after.positive === 0 : result.after.contributor === 0;
+  if (target && mode === 'graph') {
+    result.target = result.rows.find(row => row.hotkey === target) ??
+      { hotkey: target, status: 'absent', prevUid: null, uid: null, before: null, after: null };
+    empty = result.target.after === null || result.target.after === '0';
+  } else if (target) {
     result.target = result.rows.find(row => row.name === target) ??
       { name: target, status: 'absent', before: null, after: null };
+    empty = !result.target.after?.contributor;
   }
   write(flags.includes('--json') ? JSON.stringify(result, null, 2) : summary(mode, result));
-  const empty = target ? !result.target.after?.contributor :
-    mode === 'graph' ? result.after.positive === 0 : result.after.contributor === 0;
   return flags.includes('--check') && empty ? 2 : 0;
 }
 
