@@ -56,13 +56,19 @@ To watch one repository even when the rest of the pool stays funded, pass `--rep
 node cli.js registry examples/registry-before.json examples/registry-after.json --repo=gittensor-ai-lab/sparkinfer --check
 ```
 
+For a metagraph, `--hotkey=KEY` follows one exact, case-sensitive hotkey across UID changes. The report includes its previous and current UID and emission. In the example, `willow` moves from UID 1 to 3 and still has positive emission, so the check passes. Try `--hotkey=walnut` to see a check exit 2 while other UIDs still have positive emission.
+
+```sh
+node cli.js graph examples/graph-before.json examples/graph-after.json --hotkey=willow --check
+```
+
 Add `--json` to either comparison for a machine-readable report. Emission amounts are decimal strings in base units to preserve integer precision. Add `--check` for a nonzero exit when the **after** snapshot meets either condition below, even if the **before** snapshot already did.
 
 | Exit | Meaning |
 | --- | --- |
 | 0 | The command succeeded and any requested check passed. |
 | 1 | An argument, file, snapshot or upstream request failed. |
-| 2 | With `--check`, the watched repository or entire registry has zero configured contributor share, or the metagraph has zero UIDs with positive emission. |
+| 2 | With `--check`, the watched target is missing, has zero contributor share or has zero emission. Without a target, the registry has zero contributor share or the metagraph has no positive emissions. |
 
 To verify the code and the bundled examples, run the following from the repository root.
 

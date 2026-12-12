@@ -138,8 +138,47 @@ test('target can disappear while the rest of the registry remains funded', t => 
 
 test('reject malformed, repeated and out-of-scope target options', async () => {
   for (const args of [['registry','--repo='], ['registry','--repo=../repo'],
-    ['registry','--repo=x/y','--repo=x/y'], ['graph','--repo=a/b']]) {
+    ['registry','--repo=x/y','--repo=x/y'], ['graph','--repo=a/b'],
+    ['registry','--hotkey=A'], ['graph','--hotkey='], ['graph','--hotkey= A'],
+    ['graph','--hotkey=A\nB'], ['graph','--hotkey=A','--hotkey=B']]) {
     await assert.rejects(main([...args, 'a', 'b']), /Tempo Diff/);
+  }
+});
+
+test('a watched hotkey follows UID moves with exact case and decimal amounts', t => {
+  const max = '18446744073709551615';
+  const [a, b] = files(t,
+    { netuid: 74, block: 1, hotkeys: ['A', 'a'], emission: [4, 2] },
+    { netuid: 74, block: 2, hotkeys: ['a', 'A'], emission: [0, max] });
+  const positive = cli('graph', a, b, '--hotkey=A', '--json', '--check');
+  assert.equal(positive.status, 0, positive.stderr);
+  const result = JSON.parse(positive.stdout);
+  assert.equal(result.rows.length, 2);
+  assert.deepEqual(result.target, {
+    uid: 1, hotkey: 'A', prevUid: 0, before: '4', after: max, status: 'moved',
+  });
+  const zero = cli('graph', a, b, '--hotkey=a', '--check');
+  assert.equal(zero.status, 2, zero.stderr);
+  assert.match(zero.stdout, /a \(moved\)/);
+  assert.match(zero.stdout, /UID\s+1 -> 0/);
+  assert.match(zero.stdout, /Emission\s+2 -> 0/);
+  assert.equal(cli('graph', a, b, '--hotkey=a').status, 0);
+});
+
+test('a positive replacement at the same UID cannot satisfy a departed hotkey check', t => {
+  const [a, b] = files(t,
+    { netuid: 74, block: 1, hotkeys: ['old'], emission: [1] },
+    { netuid: 74, block: 2, hotkeys: ['new'], emission: [5] });
+  const unscoped = cli('graph', a, b, '--json', '--check');
+  assert.equal(unscoped.status, 0);
+  assert.equal(Object.hasOwn(JSON.parse(unscoped.stdout), 'target'), false);
+  assert.equal(cli('graph', a, b, '--hotkey=new', '--check').status, 0);
+  for (const [hotkey, status, before] of [['old', 'departed', '1'], ['other', 'absent', null]]) {
+    const check = cli('graph', a, b, '--hotkey=' + hotkey, '--check', '--json');
+    assert.equal(check.status, 2, check.stderr);
+    assert.deepEqual(JSON.parse(check.stdout).target, {
+      uid: null, hotkey, prevUid: before === null ? null : 0, before, after: null, status,
+    });
   }
 });
 
